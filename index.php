@@ -1,12 +1,10 @@
 <?php
 session_start();
 
-
 if (isset($_SESSION['cd_usuario'])) {
     header("Location: menu.php");
     exit;
 }
-
 ?>
 
 <!DOCTYPE html>
@@ -25,9 +23,7 @@ if (isset($_SESSION['cd_usuario'])) {
             <img src="logo.png" alt="Logo Save Coin" class="navbar-logo blend-logo">
         </a>
         <img src="logo 2.png" alt="SAVE COIN" class="navbar-wordmark">
-        <a href="login.php" class="menu-btn" title="Entrar">
-            <i class="fa-solid fa-bars"></i>
-        </a>
+        <div style="width: 36px;"></div>
     </header>
 
     <main class="welcome-container">

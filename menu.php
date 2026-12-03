@@ -2,7 +2,6 @@
 session_start();
 include 'conexao.php';
 
-
 if (!isset($_SESSION['cd_usuario'])) {
     header("Location: login.php");
     exit;
@@ -31,7 +30,7 @@ $resExtrato = $stmtExtrato->get_result();
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Save Coin - Menu Principal</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="style.css?v=6">
+    <link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
 
@@ -45,15 +44,19 @@ $resExtrato = $stmtExtrato->get_result();
         </div>
 
         <section class="row-cards">
-            <div class="card currency-card">
-                <p class="currency-label"><strong>1 BRL:</strong> 0.20 USD</p>
+            <a href="investimentos.php" class="card currency-card" style="text-decoration: none;">
+                <p class="currency-label">
+                    <strong>1 USD:</strong> R$ 5,75 <span style="color: #4caf50; font-weight: 700;">(+6%)</span>
+                </p>
                 <i class="fa-solid fa-arrow-trend-up icon-up"></i>
-            </div>
+            </a>
 
-            <div class="card currency-card">
-                <p class="currency-label"><strong>1 EUR:</strong> 1.12 USD</p>
+            <a href="investimentos.php" class="card currency-card" style="text-decoration: none;">
+                <p class="currency-label">
+                    <strong>1 ETH:</strong> 2.234 USD <span style="color: #f44336; font-weight: 700;">(-12%)</span>
+                </p>
                 <i class="fa-solid fa-arrow-trend-down icon-down"></i>
-            </div>
+            </a>
         </section>
 
         <section class="card balance-card">

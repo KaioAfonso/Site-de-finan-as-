@@ -14,11 +14,23 @@ $stmtSaldo = $conn->prepare($sqlSaldo);
 $stmtSaldo->bind_param("i", $idConta);
 $stmtSaldo->execute();
 $conta = $stmtSaldo->get_result()->fetch_assoc();
-$saldoAtual = $conta['qt_saldo'];
+$saldoAtual = floatval($conta['qt_saldo']);
+
+$rendimentos = [
+    'USD'  =>  0.06,
+    'EUR'  =>  0.08,
+    'GBP'  =>  0.10,
+    'JPY'  => -0.05,
+    'ARS'  => -0.20,
+    'BTC'  =>  0.25,
+    'ETH'  => -0.12,
+    'SOL'  =>  0.18,
+    'DOGE' => -0.15,
+];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $ativo = $_POST['nm_ativo'];
-    
+
     $entrada = trim($_POST['vl_investido']);
     if (strpos($entrada, ',') !== false) {
         $entrada = str_replace('.', '', $entrada);
@@ -26,34 +38,49 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     $valorBRL = floatval($entrada);
 
-    if ($valorBRL > 0 && $valorBRL <= $saldoAtual) {
+    if ($valorBRL > 0 && $valorBRL <= $saldoAtual && isset($rendimentos[$ativo])) {
+        $taxa = $rendimentos[$ativo];
+        $variacao = round(abs($valorBRL * $taxa), 2);
+        $percentualTexto = ($taxa >= 0 ? "+" : "") . ($taxa * 100) . "%";
+
         $stmtInv = $conn->prepare("INSERT INTO tb_investimentos (id_conta, nm_ativo, vl_investido) VALUES (?, ?, ?)");
         $stmtInv->bind_param("isd", $idConta, $ativo, $valorBRL);
         $stmtInv->execute();
 
-        $nomeExtrato = "INVESTIMENTO " . $ativo;
-        $desc = "Simulação de compra de ativo";
-        $stmtTr = $conn->prepare("INSERT INTO tb_transacoes (id_conta, ds_tipo, nm_envolvido, ds_descricao, vl_transacao) VALUES (?, 'investimento', ?, ?, ?)");
-        $stmtTr->bind_param("issd", $idConta, $nomeExtrato, $desc, $valorBRL);
+        if ($taxa >= 0) {
+            $tipoTransacao = 'recebimento';
+            $nomeExtrato = "LUCRO " . $ativo . " (" . $percentualTexto . ")";
+            $desc = "Rendimento positivo sobre aporte de R$ " . number_format($valorBRL, 2, ',', '.');
+        } else {
+            $tipoTransacao = 'gasto';
+            $nomeExtrato = "QUEDA " . $ativo . " (" . $percentualTexto . ")";
+            $desc = "Variação negativa sobre aporte de R$ " . number_format($valorBRL, 2, ',', '.');
+        }
+
+        $stmtTr = $conn->prepare("INSERT INTO tb_transacoes (id_conta, ds_tipo, nm_envolvido, ds_descricao, vl_transacao) VALUES (?, ?, ?, ?, ?)");
+        $stmtTr->bind_param("isssd", $idConta, $tipoTransacao, $nomeExtrato, $desc, $variacao);
         $stmtTr->execute();
 
         header("Location: menu.php");
         exit;
     } else {
-        $erro = "Valor inválido ou saldo insuficiente para simular este aporte.";
+        $erro = "Valor inválido ou saldo insuficiente para simular este investimento.";
     }
 }
 
 $ativos = [
     'MOEDAS' => [
-        ['sigla' => 'BRL', 'cotacao' => '0.20 USD', 'taxa_brl' => 1.00,      'tendencia' => 'down'],
-        ['sigla' => 'EUR', 'cotacao' => '1.12 USD', 'taxa_brl' => 6.15,      'tendencia' => 'up'],
-        ['sigla' => 'GBP', 'cotacao' => '1,34 USD', 'taxa_brl' => 7.35,      'tendencia' => 'up'],
+        ['sigla' => 'USD', 'nome' => 'Dólar Americano', 'cotacao' => 'R$ 5,75', 'rendimento' => '+6%',  'tendencia' => 'up'],
+        ['sigla' => 'EUR', 'nome' => 'Euro',            'cotacao' => '1.12 USD', 'rendimento' => '+8%',  'tendencia' => 'up'],
+        ['sigla' => 'GBP', 'nome' => 'Libra Esterlina', 'cotacao' => '1.34 USD', 'rendimento' => '+10%', 'tendencia' => 'up'],
+        ['sigla' => 'JPY', 'nome' => 'Iene Japonês',    'cotacao' => '0.0065 USD', 'rendimento' => '-5%', 'tendencia' => 'down'],
+        ['sigla' => 'ARS', 'nome' => 'Peso Argentino',  'cotacao' => '0.0009 USD', 'rendimento' => '-20%', 'tendencia' => 'down'],
     ],
     'CRIPTOMOEDAS' => [
-        ['sigla' => 'BTC', 'cotacao' => '75.809 USD', 'taxa_brl' => 415000.00, 'tendencia' => 'up'],
-        ['sigla' => 'ETH', 'cotacao' => '2.234 USD',  'taxa_brl' => 12200.00,  'tendencia' => 'down'],
-        ['sigla' => 'DOGE', 'cotacao' => '0,072 USD', 'taxa_brl' => 0.40,      'tendencia' => 'up'],
+        ['sigla' => 'BTC',  'nome' => 'Bitcoin',  'cotacao' => '75.809 USD', 'rendimento' => '+25%', 'tendencia' => 'up'],
+        ['sigla' => 'SOL',  'nome' => 'Solana',   'cotacao' => '185 USD',    'rendimento' => '+18%', 'tendencia' => 'up'],
+        ['sigla' => 'ETH',  'nome' => 'Ethereum', 'cotacao' => '2.234 USD',  'rendimento' => '-12%', 'tendencia' => 'down'],
+        ['sigla' => 'DOGE', 'nome' => 'Dogecoin', 'cotacao' => '0.072 USD',  'rendimento' => '-15%', 'tendencia' => 'down'],
     ]
 ];
 ?>
@@ -65,7 +92,7 @@ $ativos = [
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Save Coin - Investimentos</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="style.css?v=6">
+    <link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
 
@@ -86,23 +113,33 @@ $ativos = [
         <?php endif; ?>
 
         <section class="card sim-box">
-            <span class="section-label">SIMULADOR DE CONVERSÃO (SALDO: R$ <?php echo number_format($saldoAtual, 2, ',', '.'); ?>)</span>
+            <span class="section-label">SIMULADOR DE RENDIMENTO (SALDO ATUAL: R$ <?php echo number_format($saldoAtual, 2, ',', '.'); ?>)</span>
             <form method="POST" action="">
                 <div class="sim-controls">
-                    <select name="nm_ativo" id="select-ativo" onchange="calcularConversao()">
-                        <option value="EUR" data-taxa="6.15">EUR (Euro)</option>
-                        <option value="GBP" data-taxa="7.35">GBP (Libra)</option>
-                        <option value="BTC" data-taxa="415000">BTC (Bitcoin)</option>
-                        <option value="ETH" data-taxa="12200">ETH (Ethereum)</option>
-                        <option value="DOGE" data-taxa="0.40">DOGE (Dogecoin)</option>
+                    <select name="nm_ativo" id="select-ativo" onchange="calcularRendimento()">
+                        <optgroup label="Moedas">
+                            <option value="USD" data-rendimento="0.06">USD - Dólar (+6%)</option>
+                            <option value="EUR" data-rendimento="0.08">EUR - Euro (+8%)</option>
+                            <option value="GBP" data-rendimento="0.10">GBP - Libra (+10%)</option>
+                            <option value="JPY" data-rendimento="-0.05">JPY - Iene (-5%)</option>
+                            <option value="ARS" data-rendimento="-0.20">ARS - Peso Arg. (-20%)</option>
+                        </optgroup>
+                        <optgroup label="Criptomoedas">
+                            <option value="BTC" data-rendimento="0.25">BTC - Bitcoin (+25%)</option>
+                            <option value="SOL" data-rendimento="0.18">SOL - Solana (+18%)</option>
+                            <option value="ETH" data-rendimento="-0.12">ETH - Ethereum (-12%)</option>
+                            <option value="DOGE" data-rendimento="-0.15">DOGE - Dogecoin (-15%)</option>
+                        </optgroup>
                     </select>
 
-                    <input type="text" name="vl_investido" id="input-valor-brl" placeholder="Ex: 150,50" oninput="calcularConversao()" required>
+                    <input type="text" name="vl_investido" id="input-valor-brl" placeholder="Valor a simular (Ex: 100,00)" oninput="calcularRendimento()" required>
                 </div>
 
-                <p class="sim-result" id="resultado-conversao">Digite um valor em R$ para simular a compra</p>
+                <div class="sim-summary-box" id="resultado-simulacao">
+                    <p class="sim-result">Escolha um ativo e digite um valor para simular o ganho ou perda no saldo</p>
+                </div>
 
-                <button type="submit" class="sim-submit-btn">SIMULAR INVESTIMENTO</button>
+                <button type="submit" class="sim-submit-btn">APLICAR RESULTADO NO SALDO</button>
             </form>
         </section>
 
@@ -113,7 +150,10 @@ $ativos = [
                 <?php foreach ($lista as $item): ?>
                     <div class="card invest-item" onclick="selecionarAtivo('<?php echo $item['sigla']; ?>')">
                         <p class="invest-text">
-                            <strong>1 <?php echo $item['sigla']; ?>:</strong> <?php echo $item['cotacao']; ?>
+                            <strong>1 <?php echo $item['sigla']; ?> (<?php echo $item['nome']; ?>):</strong> <?php echo $item['cotacao']; ?>
+                            <span style="color: <?php echo $item['tendencia'] === 'up' ? '#4caf50' : '#f44336'; ?>; font-weight: 700; margin-left: 8px;">
+                                (<?php echo $item['rendimento']; ?>)
+                            </span>
                         </p>
                         <?php if ($item['tendencia'] === 'up'): ?>
                             <i class="fa-solid fa-arrow-trend-up icon-up-sm"></i>
@@ -128,32 +168,59 @@ $ativos = [
     </main>
 
     <script>
-        function calcularConversao() {
+        const saldoAtual = <?php echo json_encode($saldoAtual); ?>;
+
+        function formatarBRL(valor) {
+            return valor.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        function calcularRendimento() {
             const select = document.getElementById('select-ativo');
-            const taxa = parseFloat(select.options[select.selectedIndex].getAttribute('data-taxa'));
+            const taxa = parseFloat(select.options[select.selectedIndex].getAttribute('data-rendimento'));
             const sigla = select.value;
             let raw = document.getElementById('input-valor-brl').value.trim();
+
             if (raw.includes(',')) {
                 raw = raw.replace(/\./g, '').replace(',', '.');
             }
-            const valorBRL = parseFloat(raw);
-            const textoResultado = document.getElementById('resultado-conversao');
+            const valorInvestido = parseFloat(raw);
+            const boxResultado = document.getElementById('resultado-simulacao');
 
-            if (!valorBRL || valorBRL <= 0) {
-                textoResultado.innerText = 'Digite um valor em R$ para simular a compra';
+            if (!valorInvestido || valorInvestido <= 0) {
+                boxResultado.innerHTML = '<p class="sim-result">Escolha um ativo e digite um valor para simular o ganho ou perda no saldo</p>';
                 return;
             }
 
-            const convertido = valorBRL / taxa;
-            const casas = (sigla === 'BTC' || sigla === 'ETH') ? 6 : 2;
-            textoResultado.innerHTML = `R$ ${valorBRL.toFixed(2).replace('.', ',')} equivale a <strong>${convertido.toFixed(casas)} ${sigla}</strong>`;
+            if (valorInvestido > saldoAtual) {
+                boxResultado.innerHTML = `<p class="sim-result" style="color: #f44336;">Saldo insuficiente! Seu máximo disponível é R$ ${formatarBRL(saldoAtual)}</p>`;
+                return;
+            }
+
+            const resultado = valorInvestido * taxa;
+            const novoSaldo = saldoAtual + resultado;
+            const positivo = taxa >= 0;
+            const cor = positivo ? '#4caf50' : '#f44336';
+            const sinal = positivo ? '+' : '-';
+            const rotulo = positivo ? 'Lucro simulado' : 'Prejuízo simulado';
+            const percentual = (positivo ? '+' : '') + (taxa * 100).toFixed(0) + '%';
+
+            boxResultado.innerHTML = `
+                <p class="sim-result" style="margin-bottom: 6px;">
+                    Simulando <strong>R$ ${formatarBRL(valorInvestido)}</strong> em <strong>${sigla}</strong> (${percentual}):
+                </p>
+                <p class="sim-result" style="margin-bottom: 6px;">
+                    ${rotulo}: <strong style="color: ${cor};">${sinal} R$ ${formatarBRL(Math.abs(resultado))}</strong>
+                </p>
+                <p class="sim-result" style="margin-bottom: 0; font-size: 13px;">
+                    Seu saldo irá de R$ ${formatarBRL(saldoAtual)} para <strong style="color: #ffffff;">R$ ${formatarBRL(novoSaldo)}</strong>
+                </p>
+            `;
         }
 
         function selecionarAtivo(sigla) {
-            if (sigla === 'BRL') return;
             const select = document.getElementById('select-ativo');
             select.value = sigla;
-            calcularConversao();
+            calcularRendimento();
             document.getElementById('input-valor-brl').focus();
         }
     </script>

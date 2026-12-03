@@ -44,7 +44,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 </head>
 <body>
 
-    <?php include 'navbar.php'; ?>
+    <header class="navbar">
+        <a href="index.php" class="logo-link" title="Início">
+            <img src="logo.png" alt="Logo Save Coin" class="navbar-logo blend-logo">
+        </a>
+        <img src="logo 2.png" alt="SAVE COIN" class="navbar-wordmark">
+        <div style="width: 36px;"></div>
+    </header>
 
     <main class="container">
 
